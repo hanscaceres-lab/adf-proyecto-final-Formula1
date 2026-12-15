@@ -1,0 +1,11 @@
+{
+	"name": "adf-ucb-formula1-cus62667993",
+	"properties": {
+		"trustModeClaimForMi": {
+			"value": "Disabled",
+			"editable": true,
+			"isExplicitlySet": false
+		}
+	},
+	"location": "centralus"
+}
