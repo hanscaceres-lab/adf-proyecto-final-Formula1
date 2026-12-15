@@ -1,0 +1,33 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"value": "adf-ucb-formula1-cus62667993"
+		},
+		"sa_formula_1_accountKey": {
+			"value": ""
+		},
+		"sql_formula_1_password": {
+			"value": ""
+		},
+		"sa_formula_1_properties_typeProperties_url": {
+			"value": "https://saucbformulauno62667993.dfs.core.windows.net/"
+		},
+		"sql_formula_1_properties_typeProperties_server": {
+			"value": "sql-ucb-server-formulauno62667993.database.windows.net"
+		},
+		"sql_formula_1_properties_typeProperties_database": {
+			"value": "dw_formula_1"
+		},
+		"sql_formula_1_properties_typeProperties_userName": {
+			"value": "HansGus777"
+		},
+		"containerUri": {
+			"value": ""
+		},
+		"containerSasToken": {
+			"value": ""
+		}
+	}
+}
