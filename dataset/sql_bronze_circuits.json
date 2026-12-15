@@ -1,0 +1,56 @@
+{
+	"name": "sql_bronze_circuits",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "sql_formula_1",
+			"type": "LinkedServiceReference"
+		},
+		"folder": {
+			"name": "bronze"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": [
+			{
+				"name": "circuitId",
+				"type": "varchar"
+			},
+			{
+				"name": "circuitRef",
+				"type": "varchar"
+			},
+			{
+				"name": "name",
+				"type": "varchar"
+			},
+			{
+				"name": "location",
+				"type": "varchar"
+			},
+			{
+				"name": "country",
+				"type": "varchar"
+			},
+			{
+				"name": "lat",
+				"type": "varchar"
+			},
+			{
+				"name": "lng",
+				"type": "varchar"
+			},
+			{
+				"name": "alt",
+				"type": "varchar"
+			},
+			{
+				"name": "url",
+				"type": "varchar"
+			}
+		],
+		"typeProperties": {
+			"schema": "bronze",
+			"table": "circuits"
+		}
+	}
+}
