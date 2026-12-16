@@ -1,0 +1,1446 @@
+{
+	"$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"type": "string",
+			"metadata": "Nombre de instancia de Data Factory",
+			"defaultValue": "adf-ucb-formula1-cus62667993"
+		}
+	},
+	"variables": {
+		"factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+	},
+	"resources": [
+		{
+			"name": "[concat(parameters('factoryName'), '/df_silver_constructor')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"folder": {
+					"name": "silver"
+				},
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "sql_bronze_constructors",
+								"type": "DatasetReference"
+							},
+							"name": "source1"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "sql_silver_constructors",
+								"type": "DatasetReference"
+							},
+							"name": "sink1"
+						}
+					],
+					"transformations": [
+						{
+							"name": "select1"
+						},
+						{
+							"name": "DerivedColumn1"
+						}
+					],
+					"scriptLines": [
+						"source(output(",
+						"          constructorId as string,",
+						"          constructorRef as string,",
+						"          name as string,",
+						"          nationality as string,",
+						"          url as string",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> source1",
+						"source1 select(mapColumn(",
+						"          constructor_id = constructorId,",
+						"          constructor_ref = constructorRef,",
+						"          name,",
+						"          nationality,",
+						"          url",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> select1",
+						"select1 derive(constructor_id = toInteger(trim({constructor_id})),",
+						"          constructor_ref = trim({constructor_ref}),",
+						"          name = case(replace(trim({name}), '&amp;', '&') == 'SPIRIT', 'Spirit', replace(trim({name}), '&amp;', '&') == lower(replace(trim({name}), '&amp;', '&')) || replace(trim({name}), '&amp;', '&') == 'COOPER-FORD', replace(initCap(replace(lower(replace(trim({name}), '&amp;', '&')), '-', ' ')), ' ', '-'), replace(trim({name}), '&amp;', '&')),",
+						"          nationality = case(regexMatch(trim({nationality}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), equalsIgnoreCase(trim({nationality}), 'Argentinian'), 'Argentine', iif(trim({nationality}) == upper(trim({nationality})) || trim({nationality}) == lower(trim({nationality})), initCap(lower(trim({nationality}))), trim({nationality}))),",
+						"          url = trim({url})) ~> DerivedColumn1",
+						"DerivedColumn1 sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     input(",
+						"          constructor_id as integer,",
+						"          constructor_ref as string,",
+						"          name as string,",
+						"          nationality as string,",
+						"          url as string",
+						"     ),",
+						"     deletable:false,",
+						"     insertable:true,",
+						"     updateable:false,",
+						"     upsertable:false,",
+						"     truncate:true,",
+						"     format: 'table',",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true,",
+						"     errorHandlingOption: 'stopOnFirstError',",
+						"     mapColumn(",
+						"          constructor_id,",
+						"          constructor_ref,",
+						"          name,",
+						"          nationality,",
+						"          url",
+						"     )) ~> sink1"
+					]
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/df_silver_drivers')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"folder": {
+					"name": "silver"
+				},
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "sql_bronze_drivers",
+								"type": "DatasetReference"
+							},
+							"name": "source1"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "sql_drivers_silver",
+								"type": "DatasetReference"
+							},
+							"name": "sink1"
+						}
+					],
+					"transformations": [
+						{
+							"name": "select1"
+						},
+						{
+							"name": "DerivedColumn1"
+						},
+						{
+							"name": "aggregate1"
+						}
+					],
+					"scriptLines": [
+						"source(output(",
+						"          driverId as string,",
+						"          driverRef as string,",
+						"          number as string,",
+						"          code as string,",
+						"          forename as string,",
+						"          surname as string,",
+						"          dob as string,",
+						"          nationality as string,",
+						"          url as string",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> source1",
+						"source1 select(mapColumn(",
+						"          driver_id = driverId,",
+						"          driver_ref = driverRef,",
+						"          number,",
+						"          code,",
+						"          forename,",
+						"          surname,",
+						"          dob,",
+						"          nationality,",
+						"          url",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> select1",
+						"select1 derive(driver_id = toInteger(trim({driver_id})),",
+						"          driver_ref = trim({driver_ref}),",
+						"          number = toShort(trim({number})),",
+						"          code = upper(iif(regexMatch(trim({code}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({code}))),",
+						"          forename = iif(trim({forename}) == upper(trim({forename})) || trim({forename}) == lower(trim({forename})), initCap(lower(trim({forename}))), trim({forename})),",
+						"          surname = iif(trim({surname}) == upper(trim({surname})) || trim({surname}) == lower(trim({surname})), initCap(lower(trim({surname}))), trim({surname})),",
+						"          dob = case(regexMatch(trim({dob}), `^\\d{4}-\\d{2}-\\d{2}$`), toDate(trim({dob}), 'yyyy-MM-dd'), regexMatch(trim({dob}), `^\\d{4}/\\d{2}/\\d{2}$`), toDate(trim({dob}), 'yyyy/MM/dd'), regexMatch(trim({dob}), `^\\d{2}/\\d{2}/\\d{4}$`), toDate(trim({dob}), 'dd/MM/yyyy'), regexMatch(trim({dob}), `^\\d{2}-\\d{2}-\\d{4}$`), toDate(trim({dob}), 'MM-dd-yyyy'), regexMatch(trim({dob}), `^\\d{2}-[A-Za-z]{3}-\\d{4}$`), toDate(trim({dob}), 'dd-MMM-yyyy')),",
+						"          nationality = case(regexMatch(trim({nationality}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), equalsIgnoreCase(trim({nationality}), 'Argentinian'), 'Argentine', iif(trim({nationality}) == upper(trim({nationality})) || trim({nationality}) == lower(trim({nationality})), initCap(lower(trim({nationality}))), trim({nationality}))),",
+						"          url = trim({url})) ~> DerivedColumn1",
+						"DerivedColumn1 aggregate(groupBy(driver_id),",
+						"     each(match(name!='driver_id'), $$ = first($$))) ~> aggregate1",
+						"aggregate1 sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     input(",
+						"          driver_id as integer,",
+						"          driver_ref as string,",
+						"          number as integer,",
+						"          code as string,",
+						"          forename as string,",
+						"          surname as string,",
+						"          dob as date,",
+						"          nationality as string,",
+						"          url as string",
+						"     ),",
+						"     deletable:false,",
+						"     insertable:true,",
+						"     updateable:false,",
+						"     upsertable:false,",
+						"     truncate:true,",
+						"     format: 'table',",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true,",
+						"     errorHandlingOption: 'stopOnFirstError',",
+						"     mapColumn(",
+						"          driver_id,",
+						"          driver_ref,",
+						"          number,",
+						"          code,",
+						"          forename,",
+						"          surname,",
+						"          dob,",
+						"          nationality,",
+						"          url",
+						"     )) ~> sink1"
+					]
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/df_silver_pit_stops')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"folder": {
+					"name": "silver"
+				},
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "sql_bronze_pit_stops",
+								"type": "DatasetReference"
+							},
+							"name": "source1"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "sql_pit_stops_silver",
+								"type": "DatasetReference"
+							},
+							"name": "sink1"
+						}
+					],
+					"transformations": [
+						{
+							"name": "select1"
+						},
+						{
+							"name": "DerivedColumns1"
+						},
+						{
+							"name": "aggregate"
+						},
+						{
+							"name": "window1"
+						}
+					],
+					"scriptLines": [
+						"source(output(",
+						"          raceId as string,",
+						"          driverId as string,",
+						"          stop as string,",
+						"          lap as string,",
+						"          time as string,",
+						"          duration as string,",
+						"          milliseconds as string",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> source1",
+						"source1 select(mapColumn(",
+						"          race_id = raceId,",
+						"          driver_id = driverId,",
+						"          stop_number = stop,",
+						"          lap,",
+						"          stop_time = time,",
+						"          duration_seconds = duration,",
+						"          milliseconds",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> select1",
+						"select1 derive(race_id = toInteger(trim({race_id})),",
+						"          driver_id = toInteger(trim({driver_id})),",
+						"          stop_number = toShort(trim({stop_number})),",
+						"          lap = toShort(trim({lap})),",
+						"          stop_time = iif(regexMatch(trim({stop_time}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({stop_time})),",
+						"          duration_seconds = toDecimal(toLong(trim({milliseconds})) / 1000.0, 9, 3),",
+						"          milliseconds = toInteger(trim({milliseconds}))) ~> DerivedColumns1",
+						"DerivedColumns1 aggregate(groupBy(race_id,",
+						"          driver_id,",
+						"          lap),",
+						"     each(match(name!='race_id'&&name!='driver_id'&&name!='lap'), $$ = first($$))) ~> aggregate",
+						"aggregate window(over(race_id,",
+						"          driver_id),",
+						"     asc(lap, true),",
+						"     nueva_parada = rowNumber()) ~> window1",
+						"window1 sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     input(",
+						"          race_id as integer,",
+						"          driver_id as integer,",
+						"          stop_number as integer,",
+						"          lap as integer,",
+						"          stop_time as timestamp,",
+						"          duration_seconds as decimal(9,3),",
+						"          milliseconds as integer",
+						"     ),",
+						"     deletable:false,",
+						"     insertable:true,",
+						"     updateable:false,",
+						"     upsertable:false,",
+						"     truncate:true,",
+						"     format: 'table',",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true,",
+						"     errorHandlingOption: 'stopOnFirstError',",
+						"     mapColumn(",
+						"          race_id,",
+						"          driver_id,",
+						"          stop_number = nueva_parada,",
+						"          lap,",
+						"          stop_time,",
+						"          duration_seconds,",
+						"          milliseconds",
+						"     )) ~> sink1"
+					]
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/df_silver_results')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"folder": {
+					"name": "silver"
+				},
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "sql_bronze_results",
+								"type": "DatasetReference"
+							},
+							"name": "source1"
+						},
+						{
+							"dataset": {
+								"referenceName": "sql_races_silver",
+								"type": "DatasetReference"
+							},
+							"name": "source2"
+						},
+						{
+							"dataset": {
+								"referenceName": "sql_drivers_silver",
+								"type": "DatasetReference"
+							},
+							"name": "source3"
+						},
+						{
+							"dataset": {
+								"referenceName": "sql_silver_constructors",
+								"type": "DatasetReference"
+							},
+							"name": "source4"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "sql_results_silver",
+								"type": "DatasetReference"
+							},
+							"name": "sink1"
+						},
+						{
+							"dataset": {
+								"referenceName": "sql_quarantine_results_silver",
+								"type": "DatasetReference"
+							},
+							"name": "sink2"
+						}
+					],
+					"transformations": [
+						{
+							"name": "select1"
+						},
+						{
+							"name": "window1"
+						},
+						{
+							"name": "lookup1"
+						},
+						{
+							"name": "lookup"
+						},
+						{
+							"name": "lookup3"
+						},
+						{
+							"name": "DerivedColumn1"
+						},
+						{
+							"name": "Split1"
+						},
+						{
+							"name": "aggregate1"
+						}
+					],
+					"scriptLines": [
+						"source(output(",
+						"          resultId as string,",
+						"          raceId as string,",
+						"          driverId as string,",
+						"          constructorId as string,",
+						"          number as string,",
+						"          grid as string,",
+						"          position as string,",
+						"          positionText as string,",
+						"          positionOrder as string,",
+						"          points as string,",
+						"          laps as string,",
+						"          time as string,",
+						"          milliseconds as string,",
+						"          fastestLap as string,",
+						"          rank as string,",
+						"          fastestLapTime as string,",
+						"          fastestLapSpeed as string,",
+						"          statusId as string",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> source1",
+						"source(output(",
+						"          k_race as integer",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     query: 'SELECT race_id AS k_race FROM silver.races',",
+						"     format: 'query') ~> source2",
+						"source(output(",
+						"          k_driver as integer",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     query: 'SELECT driver_id AS k_driver FROM silver.drivers',",
+						"     format: 'query') ~> source3",
+						"source(output(",
+						"          k_constructor as integer",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     query: 'SELECT constructor_id AS k_constructor FROM silver.constructors',",
+						"     format: 'query') ~> source4",
+						"source1 select(mapColumn(",
+						"          result_id = resultId,",
+						"          race_id = raceId,",
+						"          driver_id = driverId,",
+						"          constructor_id = constructorId,",
+						"          number,",
+						"          grid,",
+						"          position,",
+						"          position_text = positionText,",
+						"          position_order = positionOrder,",
+						"          points,",
+						"          laps,",
+						"          race_time = time,",
+						"          milliseconds,",
+						"          fastest_lap = fastestLap,",
+						"          fastest_lap_rank = rank,",
+						"          fastest_lap_time = fastestLapTime,",
+						"          fastest_lap_speed = fastestLapSpeed,",
+						"          status_id = statusId",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> select1",
+						"select1 window(over(race_id),",
+						"     asc(race_id, true),",
+						"     ms_maximo = max(toLong(milliseconds)),",
+						"          ms_ganador = max(iif((toInteger(position_order) == 1 && left(race_time, 1) == '+'), toLong(milliseconds), toLong(null())))) ~> window1",
+						"window1, source2 lookup(toInteger(race_id) == k_race,",
+						"     multiple: false,",
+						"     pickup: 'any',",
+						"     broadcast: 'auto')~> lookup1",
+						"lookup1, source3 lookup(toInteger(driver_id) == k_driver,",
+						"     multiple: false,",
+						"     pickup: 'any',",
+						"     broadcast: 'auto')~> lookup",
+						"lookup, source4 lookup(toInteger(constructor_id) == k_constructor,",
+						"     multiple: false,",
+						"     pickup: 'any',",
+						"     broadcast: 'auto')~> lookup3",
+						"lookup3 derive(motivo = case(isNull(k_race), 'raceId inexistente', isNull(k_driver), 'driverId inexistente', isNull(k_constructor), 'constructorId inexistente', toDecimal(points, 8, 2) < 0 && !(isNull(toShort(trim(position))) || toShort(trim(position)) > 10), 'puntos negativos en posicion clasificada'),",
+						"          source_file = 'results.csv',",
+						"          result_id = toInteger(trim(result_id)),",
+						"          race_id = toInteger(trim(race_id)),",
+						"          driver_id = toInteger(trim(driver_id)),",
+						"          constructor_id = toInteger(trim(constructor_id)),",
+						"          number = toShort(trim(number)),",
+						"          grid = toShort(trim(grid)),",
+						"          position = toShort(trim(position)),",
+						"          position_text = iif(regexMatch(trim(position_text), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim(position_text)),",
+						"          position_order = toShort(trim(position_order)),",
+						"          points = iif(toDecimal(points, 8, 2) < 0 && (isNull(toShort(trim(position))) || toShort(trim(position)) > 10), toDecimal(0, 8, 2), toDecimal(points, 8, 2)),",
+						"          laps = toShort(trim(laps)),",
+						"          race_time = iif(regexMatch(trim(race_time), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim(race_time)),",
+						"          milliseconds = iif(!isNull(ms_ganador) && left(race_time, 1) == '+', ms_maximo - ms_ganador + toLong(trim(milliseconds)), toLong(trim(milliseconds))),",
+						"          fastest_lap = toShort(trim(fastest_lap)),",
+						"          fastest_lap_rank = toShort(trim(fastest_lap_rank)),",
+						"          fastest_lap_time = iif(regexMatch(trim(fastest_lap_time), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim(fastest_lap_time)),",
+						"          fastest_lap_speed = toDecimal(trim(fastest_lap_speed), 8, 3),",
+						"          status_id = toInteger(trim(status_id))) ~> DerivedColumn1",
+						"DerivedColumn1 split(isNull(motivo),",
+						"     disjoint: false) ~> Split1@(validos, rechazados)",
+						"Split1@validos aggregate(groupBy(result_id),",
+						"     each(match(name!='result_id'), $$ = first($$))) ~> aggregate1",
+						"aggregate1 sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     input(",
+						"          result_id as integer,",
+						"          race_id as integer,",
+						"          driver_id as integer,",
+						"          constructor_id as integer,",
+						"          number as integer,",
+						"          grid as integer,",
+						"          position as integer,",
+						"          position_text as string,",
+						"          position_order as integer,",
+						"          points as decimal(8,2),",
+						"          laps as integer,",
+						"          race_time as string,",
+						"          milliseconds as long,",
+						"          fastest_lap as integer,",
+						"          fastest_lap_rank as integer,",
+						"          fastest_lap_time as string,",
+						"          fastest_lap_speed as decimal(8,3),",
+						"          status_id as integer",
+						"     ),",
+						"     deletable:false,",
+						"     insertable:true,",
+						"     updateable:false,",
+						"     upsertable:false,",
+						"     truncate:true,",
+						"     format: 'table',",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true,",
+						"     errorHandlingOption: 'stopOnFirstError',",
+						"     mapColumn(",
+						"          result_id,",
+						"          race_id,",
+						"          driver_id,",
+						"          constructor_id,",
+						"          number,",
+						"          grid,",
+						"          position,",
+						"          position_text,",
+						"          position_order,",
+						"          points,",
+						"          laps,",
+						"          race_time,",
+						"          milliseconds,",
+						"          fastest_lap,",
+						"          fastest_lap_rank,",
+						"          fastest_lap_time,",
+						"          fastest_lap_speed,",
+						"          status_id",
+						"     )) ~> sink1",
+						"Split1@rechazados sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     input(",
+						"          quarantine_id as long,",
+						"          raw_result_id as string,",
+						"          raw_race_id as string,",
+						"          raw_driver_id as string,",
+						"          raw_constructor_id as string,",
+						"          raw_points as string,",
+						"          quarantine_reason as string,",
+						"          {_source_file} as string,",
+						"          {_rejected_at} as timestamp",
+						"     ),",
+						"     deletable:false,",
+						"     insertable:true,",
+						"     updateable:false,",
+						"     upsertable:false,",
+						"     truncate:true,",
+						"     format: 'table',",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true,",
+						"     errorHandlingOption: 'stopOnFirstError',",
+						"     mapColumn(",
+						"          raw_result_id = result_id,",
+						"          raw_race_id = race_id,",
+						"          raw_driver_id = driver_id,",
+						"          raw_constructor_id = constructor_id,",
+						"          raw_points = points,",
+						"          quarantine_reason = motivo,",
+						"          {_source_file} = source_file",
+						"     )) ~> sink2"
+					]
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/df_silver_status')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"folder": {
+					"name": "silver"
+				},
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "sql_bronze_status",
+								"type": "DatasetReference"
+							},
+							"name": "source1"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "sql_status_silver",
+								"type": "DatasetReference"
+							},
+							"name": "sink1"
+						}
+					],
+					"transformations": [
+						{
+							"name": "select1"
+						},
+						{
+							"name": "derivedColumn1"
+						}
+					],
+					"scriptLines": [
+						"source(output(",
+						"          statusId as string,",
+						"          status as string",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> source1",
+						"source1 select(mapColumn(",
+						"          status_id = statusId,",
+						"          status_description = status",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> select1",
+						"select1 derive(status_id = toInteger(trim({status_id})),",
+						"          status_description = trim({status_description})) ~> derivedColumn1",
+						"derivedColumn1 sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     input(",
+						"          status_id as integer,",
+						"          status_description as string",
+						"     ),",
+						"     deletable:false,",
+						"     insertable:true,",
+						"     updateable:false,",
+						"     upsertable:false,",
+						"     truncate:true,",
+						"     format: 'table',",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true,",
+						"     errorHandlingOption: 'stopOnFirstError',",
+						"     mapColumn(",
+						"          status_id,",
+						"          status_description",
+						"     )) ~> sink1"
+					]
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/df_silver_races')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"folder": {
+					"name": "silver"
+				},
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "sql_bronze_races",
+								"type": "DatasetReference"
+							},
+							"name": "source1"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "sql_races_silver",
+								"type": "DatasetReference"
+							},
+							"name": "sink1"
+						}
+					],
+					"transformations": [
+						{
+							"name": "select1"
+						},
+						{
+							"name": "derivedColumn1"
+						}
+					],
+					"scriptLines": [
+						"source(output(",
+						"          raceId as string,",
+						"          year as string,",
+						"          round as string,",
+						"          circuitId as string,",
+						"          name as string,",
+						"          date as string,",
+						"          time as string,",
+						"          url as string,",
+						"          fp1_date as string,",
+						"          fp1_time as string,",
+						"          fp2_date as string,",
+						"          fp2_time as string,",
+						"          fp3_date as string,",
+						"          fp3_time as string,",
+						"          quali_date as string,",
+						"          quali_time as string,",
+						"          sprint_date as string,",
+						"          sprint_time as string",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> source1",
+						"source1 select(mapColumn(",
+						"          race_id = raceId,",
+						"          year,",
+						"          round,",
+						"          circuit_id = circuitId,",
+						"          name,",
+						"          date,",
+						"          time,",
+						"          url,",
+						"          fp1_date,",
+						"          fp1_time,",
+						"          fp2_date,",
+						"          fp2_time,",
+						"          fp3_date,",
+						"          fp3_time,",
+						"          quali_date,",
+						"          quali_time,",
+						"          sprint_date,",
+						"          sprint_time",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> select1",
+						"select1 derive(race_id = toInteger(trim({race_id})),",
+						"          year = toShort(trim({year})),",
+						"          round = toShort(trim({round})),",
+						"          circuit_id = toInteger(trim({circuit_id})),",
+						"          name = iif(trim({name}) == upper(trim({name})) || trim({name}) == lower(trim({name})), initCap(lower(trim({name}))), trim({name})),",
+						"          date = case(regexMatch(trim({date}), `^\\d{4}-\\d{2}-\\d{2}$`), toDate(trim({date}), 'yyyy-MM-dd'), regexMatch(trim({date}), `^\\d{4}/\\d{2}/\\d{2}$`), toDate(trim({date}), 'yyyy/MM/dd'), regexMatch(trim({date}), `^\\d{2}/\\d{2}/\\d{4}$`), toDate(trim({date}), 'dd/MM/yyyy'), regexMatch(trim({date}), `^\\d{2}-\\d{2}-\\d{4}$`), toDate(trim({date}), 'MM-dd-yyyy'), regexMatch(trim({date}), `^\\d{2}-[A-Za-z]{3}-\\d{4}$`), toDate(trim({date}), 'dd-MMM-yyyy')),",
+						"          time = iif(regexMatch(trim({time}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({time})),",
+						"          url = trim({url}),",
+						"          fp1_date = case(regexMatch(trim({fp1_date}), `^\\d{4}-\\d{2}-\\d{2}$`), toDate(trim({fp1_date}), 'yyyy-MM-dd'), regexMatch(trim({fp1_date}), `^\\d{4}/\\d{2}/\\d{2}$`), toDate(trim({fp1_date}), 'yyyy/MM/dd'), regexMatch(trim({fp1_date}), `^\\d{2}/\\d{2}/\\d{4}$`), toDate(trim({fp1_date}), 'dd/MM/yyyy'), regexMatch(trim({fp1_date}), `^\\d{2}-\\d{2}-\\d{4}$`), toDate(trim({fp1_date}), 'MM-dd-yyyy'), regexMatch(trim({fp1_date}), `^\\d{2}-[A-Za-z]{3}-\\d{4}$`), toDate(trim({fp1_date}), 'dd-MMM-yyyy')),",
+						"          fp1_time = iif(regexMatch(trim({fp1_time}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({fp1_time})),",
+						"          fp2_date = case(regexMatch(trim({fp2_date}), `^\\d{4}-\\d{2}-\\d{2}$`), toDate(trim({fp2_date}), 'yyyy-MM-dd'), regexMatch(trim({fp2_date}), `^\\d{4}/\\d{2}/\\d{2}$`), toDate(trim({fp2_date}), 'yyyy/MM/dd'), regexMatch(trim({fp2_date}), `^\\d{2}/\\d{2}/\\d{4}$`), toDate(trim({fp2_date}), 'dd/MM/yyyy'), regexMatch(trim({fp2_date}), `^\\d{2}-\\d{2}-\\d{4}$`), toDate(trim({fp2_date}), 'MM-dd-yyyy'), regexMatch(trim({fp2_date}), `^\\d{2}-[A-Za-z]{3}-\\d{4}$`), toDate(trim({fp2_date}), 'dd-MMM-yyyy')),",
+						"          fp2_time = iif(regexMatch(trim({fp2_time}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({fp2_time})),",
+						"          fp3_date = case(regexMatch(trim({fp3_date}), `^\\d{4}-\\d{2}-\\d{2}$`), toDate(trim({fp3_date}), 'yyyy-MM-dd'), regexMatch(trim({fp3_date}), `^\\d{4}/\\d{2}/\\d{2}$`), toDate(trim({fp3_date}), 'yyyy/MM/dd'), regexMatch(trim({fp3_date}), `^\\d{2}/\\d{2}/\\d{4}$`), toDate(trim({fp3_date}), 'dd/MM/yyyy'), regexMatch(trim({fp3_date}), `^\\d{2}-\\d{2}-\\d{4}$`), toDate(trim({fp3_date}), 'MM-dd-yyyy'), regexMatch(trim({fp3_date}), `^\\d{2}-[A-Za-z]{3}-\\d{4}$`), toDate(trim({fp3_date}), 'dd-MMM-yyyy')),",
+						"          fp3_time = iif(regexMatch(trim({fp3_time}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({fp3_time})),",
+						"          quali_date = case(regexMatch(trim({quali_date}), `^\\d{4}-\\d{2}-\\d{2}$`), toDate(trim({quali_date}), 'yyyy-MM-dd'), regexMatch(trim({quali_date}), `^\\d{4}/\\d{2}/\\d{2}$`), toDate(trim({quali_date}), 'yyyy/MM/dd'), regexMatch(trim({quali_date}), `^\\d{2}/\\d{2}/\\d{4}$`), toDate(trim({quali_date}), 'dd/MM/yyyy'), regexMatch(trim({quali_date}), `^\\d{2}-\\d{2}-\\d{4}$`), toDate(trim({quali_date}), 'MM-dd-yyyy'), regexMatch(trim({quali_date}), `^\\d{2}-[A-Za-z]{3}-\\d{4}$`), toDate(trim({quali_date}), 'dd-MMM-yyyy')),",
+						"          quali_time = iif(regexMatch(trim({quali_time}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({quali_time})),",
+						"          sprint_date = case(regexMatch(trim({sprint_date}), `^\\d{4}-\\d{2}-\\d{2}$`), toDate(trim({sprint_date}), 'yyyy-MM-dd'), regexMatch(trim({sprint_date}), `^\\d{4}/\\d{2}/\\d{2}$`), toDate(trim({sprint_date}), 'yyyy/MM/dd'), regexMatch(trim({sprint_date}), `^\\d{2}/\\d{2}/\\d{4}$`), toDate(trim({sprint_date}), 'dd/MM/yyyy'), regexMatch(trim({sprint_date}), `^\\d{2}-\\d{2}-\\d{4}$`), toDate(trim({sprint_date}), 'MM-dd-yyyy'), regexMatch(trim({sprint_date}), `^\\d{2}-[A-Za-z]{3}-\\d{4}$`), toDate(trim({sprint_date}), 'dd-MMM-yyyy')),",
+						"          sprint_time = iif(regexMatch(trim({sprint_time}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({sprint_time}))) ~> derivedColumn1",
+						"derivedColumn1 sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     input(",
+						"          race_id as integer,",
+						"          year as integer,",
+						"          round as integer,",
+						"          circuit_id as integer,",
+						"          name as string,",
+						"          date as date,",
+						"          time as timestamp,",
+						"          url as string,",
+						"          fp1_date as date,",
+						"          fp1_time as timestamp,",
+						"          fp2_date as date,",
+						"          fp2_time as timestamp,",
+						"          fp3_date as date,",
+						"          fp3_time as timestamp,",
+						"          quali_date as date,",
+						"          quali_time as timestamp,",
+						"          sprint_date as date,",
+						"          sprint_time as timestamp",
+						"     ),",
+						"     deletable:false,",
+						"     insertable:true,",
+						"     updateable:false,",
+						"     upsertable:false,",
+						"     truncate:true,",
+						"     format: 'table',",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true,",
+						"     errorHandlingOption: 'stopOnFirstError',",
+						"     mapColumn(",
+						"          race_id,",
+						"          year,",
+						"          round,",
+						"          circuit_id,",
+						"          name,",
+						"          date,",
+						"          time,",
+						"          url,",
+						"          fp1_date,",
+						"          fp1_time,",
+						"          fp2_date,",
+						"          fp2_time,",
+						"          fp3_date,",
+						"          fp3_time,",
+						"          quali_date,",
+						"          quali_time,",
+						"          sprint_date,",
+						"          sprint_time",
+						"     )) ~> sink1"
+					]
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/pipeline_bronze')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "Data flow1",
+						"type": "ExecuteDataFlow",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_circuits_bronze",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"sink1": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "Data flow2",
+						"type": "ExecuteDataFlow",
+						"dependsOn": [
+							{
+								"activity": "Data flow1",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_constructors_bronze",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"sink1": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "Data flow3",
+						"type": "ExecuteDataFlow",
+						"dependsOn": [
+							{
+								"activity": "Data flow2",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_drivers_bronze",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"sink1": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "Data flow4",
+						"type": "ExecuteDataFlow",
+						"dependsOn": [
+							{
+								"activity": "Data flow3",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_pit_stops_bronze",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"sink1": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "Data flow5",
+						"type": "ExecuteDataFlow",
+						"dependsOn": [
+							{
+								"activity": "Data flow4",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_races_bronze",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"sink1": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "Data flow6",
+						"type": "ExecuteDataFlow",
+						"dependsOn": [
+							{
+								"activity": "Data flow5",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_results_bronze",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"sink1": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "Data flow7",
+						"type": "ExecuteDataFlow",
+						"dependsOn": [
+							{
+								"activity": "Data flow6",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_status_bronze",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"sink1": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"annotations": []
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/pipeline_silver')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "Data flow1",
+						"type": "ExecuteDataFlow",
+						"state": "Inactive",
+						"onInactiveMarkAs": "Succeeded",
+						"dependsOn": [
+							{
+								"activity": "Script1",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_silver_circuits",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"sink1": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "Data flow2",
+						"type": "ExecuteDataFlow",
+						"state": "Inactive",
+						"onInactiveMarkAs": "Succeeded",
+						"dependsOn": [
+							{
+								"activity": "Data flow1",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_silver_constructor",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"sink1": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "Data flow3",
+						"type": "ExecuteDataFlow",
+						"state": "Inactive",
+						"onInactiveMarkAs": "Succeeded",
+						"dependsOn": [
+							{
+								"activity": "Data flow2",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_silver_drivers",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"sink1": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "Data flow4",
+						"type": "ExecuteDataFlow",
+						"state": "Inactive",
+						"onInactiveMarkAs": "Succeeded",
+						"dependsOn": [
+							{
+								"activity": "Data flow5",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_silver_races",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"sink1": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "Data flow5",
+						"type": "ExecuteDataFlow",
+						"state": "Inactive",
+						"onInactiveMarkAs": "Succeeded",
+						"dependsOn": [
+							{
+								"activity": "Data flow3",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_silver_pit_stops",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"sink1": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "Data flow6",
+						"type": "ExecuteDataFlow",
+						"state": "Inactive",
+						"onInactiveMarkAs": "Succeeded",
+						"dependsOn": [
+							{
+								"activity": "Data flow4",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_silver_status",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"sink1": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "Data flow7",
+						"type": "ExecuteDataFlow",
+						"dependsOn": [
+							{
+								"activity": "Data flow6",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_silver_results",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source1": {},
+									"source2": {},
+									"source3": {},
+									"source4": {},
+									"sink1": {},
+									"sink2": {}
+								},
+								"linkedServiceParameters": {}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "Script1",
+						"type": "Script",
+						"state": "Inactive",
+						"onInactiveMarkAs": "Succeeded",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"linkedServiceName": {
+							"referenceName": "sql_formula_1",
+							"type": "LinkedServiceReference"
+						},
+						"typeProperties": {
+							"scripts": [
+								{
+									"type": "Query",
+									"text": "delete from silver.circuits\ndelete from silver.constructors\ndelete from silver.drivers\ndelete from silver.pit_stops\ndelete from silver.races\ndelete from silver.results\ndelete from silver.status"
+								}
+							],
+							"scriptBlockExecutionTimeout": "02:00:00"
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/dataflows/df_silver_constructor')]",
+				"[concat(variables('factoryId'), '/dataflows/df_silver_drivers')]",
+				"[concat(variables('factoryId'), '/dataflows/df_silver_races')]",
+				"[concat(variables('factoryId'), '/dataflows/df_silver_pit_stops')]",
+				"[concat(variables('factoryId'), '/dataflows/df_silver_status')]",
+				"[concat(variables('factoryId'), '/dataflows/df_silver_results')]"
+			]
+		}
+	]
+}
