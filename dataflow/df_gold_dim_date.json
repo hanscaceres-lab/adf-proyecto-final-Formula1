@@ -1,0 +1,77 @@
+{
+	"name": "df_gold_dim_date",
+	"properties": {
+		"folder": {
+			"name": "gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_races_silver",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_gold_dim_date",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [],
+			"scriptLines": [
+				"source(output(",
+				"          date_sk as integer,",
+				"          full_date as date,",
+				"          year as short,",
+				"          decade as string,",
+				"          quarter as short,",
+				"          month as short,",
+				"          month_name as string,",
+				"          day_of_week as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT CONVERT(int, CONVERT(char(8), x.full_date, 112)) AS date_sk, x.full_date, CAST(YEAR(x.full_date) AS smallint) AS [year], \\r\\nCONCAT(YEAR(x.full_date) / 10 * 10, \\'s\\') AS decade, CAST(DATEPART(quarter, x.full_date) AS tinyint) AS [quarter],\\r\\n CAST(MONTH(x.full_date) AS tinyint) AS [month], FORMAT(x.full_date, \\'MMMM\\', \\'en-US\\') AS month_name, FORMAT(x.full_date, \\'dddd\\', \\'en-US\\')\\r\\n  AS day_of_week FROM (SELECT DISTINCT [date] AS full_date FROM silver.races WHERE [date] IS NOT NULL) x\\r\\n   WHERE NOT EXISTS (SELECT 1 FROM gold.dim_date g WHERE g.full_date = x.full_date)',",
+				"     format: 'query') ~> source1",
+				"source1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          date_sk as integer,",
+				"          full_date as date,",
+				"          year as integer,",
+				"          decade as string,",
+				"          quarter as integer,",
+				"          month as integer,",
+				"          month_name as string,",
+				"          day_of_week as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          date_sk,",
+				"          full_date,",
+				"          year,",
+				"          decade,",
+				"          quarter,",
+				"          month,",
+				"          month_name,",
+				"          day_of_week",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}

@@ -1,0 +1,66 @@
+{
+	"name": "df_gold_dim_status",
+	"properties": {
+		"folder": {
+			"name": "gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_status_silver",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_gold_dim_status",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [],
+			"scriptLines": [
+				"source(output(",
+				"          status_id as integer,",
+				"          status_description as string,",
+				"          status_category as string,",
+				"          is_finished_flag as boolean",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT s.status_id, s.status_description, CASE WHEN f.is_fin = 1 THEN \\'Finished\\'\\r\\n WHEN s.status_description IN (\\'Accident\\',\\'Collision\\',\\'Spun off\\',\\'Collision damage\\',\\'Fatal accident\\',\\'Damage\\',\\'Debris\\') THEN \\'Accident\\'\\r\\nWHEN s.status_description IN (\\'Disqualified\\',\\'Retired\\',\\'Withdrew\\',\\'Not classified\\',\\'Injured\\',\\'Injury\\',\\'Did not qualify\\',\\'Did not prequalify\\',\\'107% Rule\\',\\'Excluded\\',\\'Driver unwell\\',\\'Illness\\',\\'Physical\\',\\'Eye injury\\',\\'Safety\\',\\'Safety concerns\\',\\'Not restarted\\',\\'Underweight\\') \\r\\nTHEN \\'Other\\' ELSE \\'Mechanical\\' END AS status_category, CAST(f.is_fin AS bit) AS is_finished_flag \\r\\nFROM silver.status s CROSS APPLY (SELECT CASE WHEN s.status_description = \\'Finished\\' OR s.status_description LIKE \\'+[0-9]% Lap\\' OR s.status_description LIKE \\'+[0-9]% Laps\\'\\r\\n THEN 1 ELSE 0 END AS is_fin) f\\r\\n  WHERE NOT EXISTS (SELECT 1 FROM gold.dim_status g WHERE g.status_id = s.status_id)',",
+				"     format: 'query') ~> source1",
+				"source1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          status_sk as integer,",
+				"          status_id as integer,",
+				"          status_description as string,",
+				"          status_category as string,",
+				"          is_finished_flag as boolean",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          status_id,",
+				"          status_description,",
+				"          status_category,",
+				"          is_finished_flag",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}

@@ -1,0 +1,83 @@
+{
+	"name": "df_gold_fact_pit_stops",
+	"properties": {
+		"folder": {
+			"name": "gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_pit_stops_silver",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_gold_fact_pit_stops",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [],
+			"scriptLines": [
+				"source(output(",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          stop_number as short,",
+				"          lap_number as short,",
+				"          duration_ms as integer,",
+				"          duration_sec as decimal(9,3)",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT race_sk, date_sk, driver_sk, constructor_sk, circuit_sk, stop_number, lap_number, duration_ms, duration_sec \\r\\nFROM (SELECT dr.race_sk, dd.date_sk, dv.driver_sk, rc.constructor_sk, ci.circuit_sk, CAST(p.stop_number AS tinyint) AS stop_number, p.lap\\r\\n AS lap_number, p.milliseconds AS duration_ms, ISNULL(p.duration_seconds, CAST(p.milliseconds / 1000.0 AS decimal(9,3))) \\r\\n AS duration_sec, ROW_NUMBER() OVER (PARTITION BY dr.race_sk, dv.driver_sk, p.stop_number ORDER BY p.lap) AS rn \\r\\n FROM silver.pit_stops p JOIN silver.races ra ON ra.race_id = p.race_id JOIN gold.dim_race dr ON dr.race_id = p.race_id \\r\\n JOIN gold.dim_circuit ci ON ci.circuit_id = ra.circuit_id JOIN gold.dim_date dd ON dd.full_date = ra.[date] \\r\\n JOIN gold.dim_driver dv ON dv.driver_id = p.driver_id JOIN (SELECT r.race_id, r.driver_id, MIN(c.constructor_sk) AS constructor_sk \\r\\n FROM silver.results r JOIN gold.dim_constructor c ON c.constructor_id = r.constructor_id\\r\\n GROUP BY r.race_id, r.driver_id) rc ON rc.race_id = p.race_id AND rc.driver_id = p.driver_id \\r\\n WHERE p.milliseconds > 0 AND p.lap >= 1 AND p.stop_number >= 1) t WHERE t.rn = 1',",
+				"     format: 'query') ~> source1",
+				"source1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          pit_stop_sk as long,",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          stop_number as integer,",
+				"          lap_number as integer,",
+				"          duration_ms as integer,",
+				"          duration_sec as decimal(8,3),",
+				"          {_loaded_at} as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          stop_number,",
+				"          lap_number,",
+				"          duration_ms,",
+				"          duration_sec",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}
