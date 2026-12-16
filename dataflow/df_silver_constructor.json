@@ -1,0 +1,89 @@
+{
+	"name": "df_silver_constructor",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_bronze_constructors",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_constructors",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [
+				{
+					"name": "select1"
+				},
+				{
+					"name": "DerivedColumn1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          constructorId as string,",
+				"          constructorRef as string,",
+				"          name as string,",
+				"          nationality as string,",
+				"          url as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source1",
+				"source1 select(mapColumn(",
+				"          constructor_id = constructorId,",
+				"          constructor_ref = constructorRef,",
+				"          name,",
+				"          nationality,",
+				"          url",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select1",
+				"select1 derive(constructor_id = toInteger(trim({constructor_id})),",
+				"          constructor_ref = trim({constructor_ref}),",
+				"          name = case(replace(trim({name}), '&amp;', '&') == 'SPIRIT', 'Spirit', replace(trim({name}), '&amp;', '&') == lower(replace(trim({name}), '&amp;', '&')) || replace(trim({name}), '&amp;', '&') == 'COOPER-FORD', replace(initCap(replace(lower(replace(trim({name}), '&amp;', '&')), '-', ' ')), ' ', '-'), replace(trim({name}), '&amp;', '&')),",
+				"          nationality = case(regexMatch(trim({nationality}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), equalsIgnoreCase(trim({nationality}), 'Argentinian'), 'Argentine', iif(trim({nationality}) == upper(trim({nationality})) || trim({nationality}) == lower(trim({nationality})), initCap(lower(trim({nationality}))), trim({nationality}))),",
+				"          url = trim({url})) ~> DerivedColumn1",
+				"DerivedColumn1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          constructor_id as integer,",
+				"          constructor_ref as string,",
+				"          name as string,",
+				"          nationality as string,",
+				"          url as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          constructor_id,",
+				"          constructor_ref,",
+				"          name,",
+				"          nationality,",
+				"          url",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}

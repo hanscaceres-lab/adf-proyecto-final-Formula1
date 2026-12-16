@@ -1,0 +1,114 @@
+{
+	"name": "df_silver_drivers",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_bronze_drivers",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_drivers_silver",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [
+				{
+					"name": "select1"
+				},
+				{
+					"name": "DerivedColumn1"
+				},
+				{
+					"name": "aggregate1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          driverId as string,",
+				"          driverRef as string,",
+				"          number as string,",
+				"          code as string,",
+				"          forename as string,",
+				"          surname as string,",
+				"          dob as string,",
+				"          nationality as string,",
+				"          url as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source1",
+				"source1 select(mapColumn(",
+				"          driver_id = driverId,",
+				"          driver_ref = driverRef,",
+				"          number,",
+				"          code,",
+				"          forename,",
+				"          surname,",
+				"          dob,",
+				"          nationality,",
+				"          url",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select1",
+				"select1 derive(driver_id = toInteger(trim({driver_id})),",
+				"          driver_ref = trim({driver_ref}),",
+				"          number = toShort(trim({number})),",
+				"          code = upper(iif(regexMatch(trim({code}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({code}))),",
+				"          forename = iif(trim({forename}) == upper(trim({forename})) || trim({forename}) == lower(trim({forename})), initCap(lower(trim({forename}))), trim({forename})),",
+				"          surname = iif(trim({surname}) == upper(trim({surname})) || trim({surname}) == lower(trim({surname})), initCap(lower(trim({surname}))), trim({surname})),",
+				"          dob = case(regexMatch(trim({dob}), `^\\d{4}-\\d{2}-\\d{2}$`), toDate(trim({dob}), 'yyyy-MM-dd'), regexMatch(trim({dob}), `^\\d{4}/\\d{2}/\\d{2}$`), toDate(trim({dob}), 'yyyy/MM/dd'), regexMatch(trim({dob}), `^\\d{2}/\\d{2}/\\d{4}$`), toDate(trim({dob}), 'dd/MM/yyyy'), regexMatch(trim({dob}), `^\\d{2}-\\d{2}-\\d{4}$`), toDate(trim({dob}), 'MM-dd-yyyy'), regexMatch(trim({dob}), `^\\d{2}-[A-Za-z]{3}-\\d{4}$`), toDate(trim({dob}), 'dd-MMM-yyyy')),",
+				"          nationality = case(regexMatch(trim({nationality}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), equalsIgnoreCase(trim({nationality}), 'Argentinian'), 'Argentine', iif(trim({nationality}) == upper(trim({nationality})) || trim({nationality}) == lower(trim({nationality})), initCap(lower(trim({nationality}))), trim({nationality}))),",
+				"          url = trim({url})) ~> DerivedColumn1",
+				"DerivedColumn1 aggregate(groupBy(driver_id),",
+				"     each(match(name!='driver_id'), $$ = first($$))) ~> aggregate1",
+				"aggregate1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          driver_id as integer,",
+				"          driver_ref as string,",
+				"          number as integer,",
+				"          code as string,",
+				"          forename as string,",
+				"          surname as string,",
+				"          dob as date,",
+				"          nationality as string,",
+				"          url as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          driver_id,",
+				"          driver_ref,",
+				"          number,",
+				"          code,",
+				"          forename,",
+				"          surname,",
+				"          dob,",
+				"          nationality,",
+				"          url",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}

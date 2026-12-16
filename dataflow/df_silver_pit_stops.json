@@ -1,0 +1,113 @@
+{
+	"name": "df_silver_pit_stops",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_bronze_pit_stops",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_pit_stops_silver",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [
+				{
+					"name": "select1"
+				},
+				{
+					"name": "DerivedColumns1"
+				},
+				{
+					"name": "aggregate"
+				},
+				{
+					"name": "window1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          stop as string,",
+				"          lap as string,",
+				"          time as string,",
+				"          duration as string,",
+				"          milliseconds as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source1",
+				"source1 select(mapColumn(",
+				"          race_id = raceId,",
+				"          driver_id = driverId,",
+				"          stop_number = stop,",
+				"          lap,",
+				"          stop_time = time,",
+				"          duration_seconds = duration,",
+				"          milliseconds",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select1",
+				"select1 derive(race_id = toInteger(trim({race_id})),",
+				"          driver_id = toInteger(trim({driver_id})),",
+				"          stop_number = toShort(trim({stop_number})),",
+				"          lap = toShort(trim({lap})),",
+				"          stop_time = iif(regexMatch(trim({stop_time}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({stop_time})),",
+				"          duration_seconds = toDecimal(toLong(trim({milliseconds})) / 1000.0, 9, 3),",
+				"          milliseconds = toInteger(trim({milliseconds}))) ~> DerivedColumns1",
+				"DerivedColumns1 aggregate(groupBy(race_id,",
+				"          driver_id,",
+				"          lap),",
+				"     each(match(name!='race_id'&&name!='driver_id'&&name!='lap'), $$ = first($$))) ~> aggregate",
+				"aggregate window(over(race_id,",
+				"          driver_id),",
+				"     asc(lap, true),",
+				"     nueva_parada = rowNumber()) ~> window1",
+				"window1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          stop_number as integer,",
+				"          lap as integer,",
+				"          stop_time as timestamp,",
+				"          duration_seconds as decimal(9,3),",
+				"          milliseconds as integer",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_id,",
+				"          driver_id,",
+				"          stop_number = nueva_parada,",
+				"          lap,",
+				"          stop_time,",
+				"          duration_seconds,",
+				"          milliseconds",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}
